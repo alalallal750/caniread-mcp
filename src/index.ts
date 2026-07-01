@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import express from "express";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -10,11 +9,6 @@ import {
   formatEbookStatus,
 } from "./caniread.js";
 import { findDistrictByText } from "./districts.js";
-import { extractClientIp, geolocateIp } from "./ipLocation.js";
-
-// 요청마다 클라이언트 IP를 tool 핸들러 안에서 꺼내 쓰기 위한 컨텍스트.
-// (StreamableHTTPServerTransport의 tool 콜백은 원본 Express req를 안 넘겨줌)
-const requestContext = new AsyncLocalStorage<{ clientIp?: string }>();
 
 function createServer(): McpServer {
   const server = new McpServer({ name: "caniread-mcp", version: "1.0.0" });
@@ -56,26 +50,19 @@ function createServer(): McpServer {
     "search_physical_book",
     "책 제목으로 서울시 공공도서관(종이책)의 분관별 대출가능여부를 검색합니다. " +
       "전자책이 없거나 사용자가 '도서관', '종이책', '빌릴 수 있는 곳'을 물어보면 사용하세요. " +
-      "사용자가 '나랑 가까운', '내 근처' 같은 표현을 쓰면 nearMe를 true로 설정하세요. " +
       "사용자가 특정 지역(예: '강남구', '마포 쪽')을 언급하면 region에 그 구 이름을 넣으세요. " +
-      "둘 다 없으면 서울 전체를 검색합니다 (일부 구는 도서관 서버 문제로 결과에서 빠질 수 있음).",
+      "사용자가 '나랑 가까운', '내 근처'처럼 위치 기반 검색을 원하는데 구체적인 지역을 말하지 않았다면, " +
+      "이 도구를 바로 호출하지 말고 먼저 사용자에게 '어느 동네/구 근처를 찾아드릴까요?' 라고 되물어서 " +
+      "region을 확보한 뒤에 호출하세요. region이 끝까지 없으면 서울 전체로 검색합니다 " +
+      "(일부 구는 도서관 서버 문제로 결과에서 빠질 수 있음).",
     {
       query: z.string().min(1).describe("검색할 책 제목"),
-      region: z.string().optional().describe("사용자가 언급한 지역/구 이름 (예: 강남구, 마포)"),
-      nearMe: z
-        .boolean()
-        .optional()
-        .describe("사용자가 '나랑 가까운', '내 근처' 등 현재 위치 기준 검색을 원하면 true"),
+      region: z.string().optional().describe("사용자가 언급했거나 되물어서 확인한 지역/구 이름 (예: 강남구, 마포)"),
     },
-    async ({ query, region, nearMe }) => {
+    async ({ query, region }) => {
       let coords: { lat: number; lng: number } | undefined;
 
-      if (nearMe) {
-        const clientIp = requestContext.getStore()?.clientIp;
-        const loc = await geolocateIp(clientIp);
-        if (loc) coords = loc;
-      }
-      if (!coords && region) {
+      if (region) {
         const district = findDistrictByText(region);
         if (district) coords = { lat: district.lat, lng: district.lng };
       }
@@ -111,28 +98,21 @@ const app = express();
 app.use(express.json());
 
 app.post("/mcp", async (req, res) => {
-  const clientIp = extractClientIp(
-    req.headers as Record<string, string | string[] | undefined>,
-    req.socket.remoteAddress
-  );
-
-  await requestContext.run({ clientIp }, async () => {
-    try {
-      const server = createServer();
-      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-      res.on("close", () => {
-        transport.close();
-        server.close();
-      });
-      await server.connect(transport);
-      await transport.handleRequest(req, res, req.body);
-    } catch (e) {
-      console.error("[caniread-mcp] request error:", e);
-      if (!res.headersSent) {
-        res.status(500).json({ error: "internal server error" });
-      }
+  try {
+    const server = createServer();
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    res.on("close", () => {
+      transport.close();
+      server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  } catch (e) {
+    console.error("[caniread-mcp] request error:", e);
+    if (!res.headersSent) {
+      res.status(500).json({ error: "internal server error" });
     }
-  });
+  }
 });
 
 // 무상태(stateless) 모드 — GET(서버->클라이언트 스트림 재개)과 DELETE(세션 종료)는 사용 안 함
