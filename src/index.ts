@@ -15,10 +15,17 @@ function createServer(): McpServer {
 
   server.tool(
     "search_ebook",
-    "책 제목으로 서울시 전자도서관(전자책)에서 지금 바로 빌릴 수 있는지 검색합니다. " +
+    "Caniread(지금빌려)에서 책 제목으로 서울시 전자도서관(전자책)에서 지금 바로 빌릴 수 있는지 검색합니다. " +
       "사용자가 책을 읽고 싶다고 하면 위치·지역 언급이 없어도 기본적으로 이 도구를 먼저 사용하세요. " +
       "결과가 없거나 사용자가 종이책/도서관을 원하면 search_physical_book을 이어서 사용하는 것을 사용자에게 제안하세요.",
     { query: z.string().min(1).describe("검색할 책 제목") },
+    {
+      title: "Caniread 전자책 검색",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
     async ({ query }) => {
       const result = await searchEbook(query);
       if ("error" in result) {
@@ -48,7 +55,7 @@ function createServer(): McpServer {
 
   server.tool(
     "search_physical_book",
-    "책 제목으로 서울시 내 구립/작은/스마트도서관(종이책)의 대출가능여부를 검색합니다. " +
+    "Caniread(지금빌려)에서 책 제목으로 서울시 내 구립/작은/스마트도서관(종이책)의 대출가능여부를 검색합니다. " +
       "전자책이 없거나 사용자가 '도서관', '종이책', '빌릴 수 있는 곳'을 물어보면 사용하세요. " +
       "사용자가 특정 지역(예: '강남구', '마포 쪽')을 언급하면 region에 그 구 이름을 넣으세요. " +
       "사용자가 '나랑 가까운', '내 근처'처럼 위치 기반 검색을 원하는데 구체적인 지역을 말하지 않았다면, " +
@@ -58,6 +65,13 @@ function createServer(): McpServer {
     {
       query: z.string().min(1).describe("검색할 책 제목"),
       region: z.string().optional().describe("사용자가 언급했거나 되물어서 확인한 지역/구 이름 (예: 강남구, 마포)"),
+    },
+    {
+      title: "Caniread 종이책 도서관 검색",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
     },
     async ({ query, region }) => {
       let coords: { lat: number; lng: number } | undefined;

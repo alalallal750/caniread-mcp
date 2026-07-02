@@ -28,7 +28,12 @@ export async function searchEbook(query: string): Promise<{ books: EbookBook[] }
   return { books: json.data.books };
 }
 
-export type PhysicalLibraryEntry = { libraryName: string; available?: boolean };
+export type PhysicalLibraryEntry = {
+  libraryName: string;
+  available?: boolean;
+  latitude?: number;
+  longitude?: number;
+};
 
 export type PhysicalBook = {
   isbn: string;
@@ -93,6 +98,11 @@ export function sortPhysicalBooks(books: PhysicalBook[]): PhysicalBook[] {
     const bAvail = b.libraries.filter((l) => l.available).length;
     return bAvail - aAvail;
   });
+}
+
+// 카카오맵 API 키 없이도 열리는 길찾기 딥링크 (도착지만 지정하는 형식).
+export function kakaoMapDirectionsLink(name: string, lat: number, lng: number): string {
+  return `https://map.kakao.com/link/to/${encodeURIComponent(name)},${lat},${lng}`;
 }
 
 export function formatEbookStatus(lib: EbookLibraryEntry): string {
