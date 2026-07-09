@@ -11,7 +11,7 @@ import {
 import { findDistrictByText } from "./districts.js";
 
 function createServer(): McpServer {
-  const server = new McpServer({ name: "caniread-mcp", version: "1.0.0" });
+  const server = new McpServer({ name: "caniread-mcp", version: "1.1.0" });
 
   server.tool(
     "search_ebook",
@@ -133,7 +133,9 @@ app.post("/mcp", async (req, res) => {
 app.get("/mcp", (_req, res) => res.status(405).send("Method Not Allowed"));
 app.delete("/mcp", (_req, res) => res.status(405).send("Method Not Allowed"));
 
-app.get("/health", (_req, res) => res.status(200).send("ok"));
+// 배포된 빌드가 어느 버전인지 밖에서 확인하기 위한 엔드포인트 (카카오클라우드
+// 이미지 캐시로 옛 빌드가 뜨는 문제를 진단할 때 사용).
+app.get("/health", (_req, res) => res.status(200).send("ok v1.1.0"));
 
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 8080;
 app.listen(port, "0.0.0.0", () => {
