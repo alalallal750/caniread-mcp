@@ -1,7 +1,8 @@
 // caniread.vercel.app의 기존 검색 API를 그대로 호출하는 얇은 클라이언트.
 // 스크레이핑/그룹화 로직을 여기서 복제하지 않고 bookmap 프로덕션 API에 위임한다 —
 // 로직이 바뀌어도 이 MCP 서버는 손댈 필요 없게.
-const BASE_URL = "https://caniread.vercel.app";
+// CANIREAD_BASE_URL은 로컬 웹앱(next dev)에 붙여서 테스트할 때만 사용.
+const BASE_URL = process.env.CANIREAD_BASE_URL ?? "https://caniread.vercel.app";
 
 export type EbookLibraryEntry = {
   libraryName: string;
@@ -103,6 +104,51 @@ export function sortPhysicalBooks(books: PhysicalBook[]): PhysicalBook[] {
 // 카카오맵 API 키 없이도 열리는 길찾기 딥링크 (도착지만 지정하는 형식).
 export function kakaoMapDirectionsLink(name: string, lat: number, lng: number): string {
   return `https://map.kakao.com/link/to/${encodeURIComponent(name)},${lat},${lng}`;
+}
+
+// "이수역", "서울숲" 같은 장소 이름 → 좌표. 카카오 로컬 API 키를 이 서버에
+// 두지 않기 위해 bookmap 프로덕션의 /api/geocode 프록시를 거친다.
+export type GeocodeResult = { name: string; lat: number; lng: number; address?: string };
+
+export async function geocodeLandmark(text: string): Promise<GeocodeResult | null> {
+  try {
+    const url = `${BASE_URL}/api/geocode?q=${encodeURIComponent(text)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const json = (await res.json()) as
+      | { success: true; data: GeocodeResult }
+      | { success: false; error: string };
+    if (!json.success) return null;
+    return json.data;
+  } catch {
+    return null;
+  }
+}
+
+// 하버사인 직선거리(km). 반경 필터·가까운 순 정렬에 사용.
+export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+export function formatDistance(km: number): string {
+  return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`;
+}
+
+// 전자책: 제목으로 검색된 결과 페이지 (/ebook?q=는 자동 검색됨).
+export function ebookSearchPageLink(title: string): string {
+  return `${BASE_URL}/ebook?q=${encodeURIComponent(title)}`;
+}
+
+// 종이책: ISBN 기준 상세 지도 페이지. title은 지도 페이지가 같은 제목의
+// 다른 판형을 보강 검색할 때 사용.
+export function physicalDetailPageLink(isbn: string, title: string): string {
+  return `${BASE_URL}/physical/map/${isbn}?title=${encodeURIComponent(title)}`;
 }
 
 export function formatEbookStatus(lib: EbookLibraryEntry): string {
