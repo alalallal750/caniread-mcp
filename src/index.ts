@@ -10,13 +10,11 @@ import {
   geocodeLandmark,
   distanceKm,
   formatDistance,
-  ebookSearchPageLink,
-  physicalDetailPageLink,
 } from "./caniread.js";
 import { findDistrictByText } from "./districts.js";
 
 function createServer(): McpServer {
-  const server = new McpServer({ name: "caniread-mcp", version: "1.3.0" });
+  const server = new McpServer({ name: "caniread-mcp", version: "1.3.1" });
 
   server.tool(
     "search_ebook",
@@ -51,8 +49,7 @@ function createServer(): McpServer {
           const libLines = book.libraries
             .map((lib) => `  - ${lib.libraryName}: ${formatEbookStatus(lib)}`)
             .join("\n");
-          const link = `  상세 페이지: ${ebookSearchPageLink(book.title)}`;
-          return `[전자책] ${book.title}${book.author ? ` (${book.author})` : ""}\n${libLines}\n${link}`;
+          return `[전자책] ${book.title}${book.author ? ` (${book.author})` : ""}\n${libLines}`;
         })
         .join("\n\n");
       return { content: [{ type: "text", text }] };
@@ -163,9 +160,8 @@ function createServer(): McpServer {
           return `  - ${l.libraryName}${distStr} — ${l.available ? "대출가능" : "대출중"}`;
         });
         if (libs.length > MAX_LIBS) libLines.push(`  - 외 ${libs.length - MAX_LIBS}곳`);
-        const link = `  상세 지도: ${physicalDetailPageLink(book.isbn, book.title)}`;
 
-        bookBlocks.push([header, ...libLines, link].join("\n"));
+        bookBlocks.push([header, ...libLines].join("\n"));
       }
 
       if (bookBlocks.length === 0) {
@@ -180,7 +176,7 @@ function createServer(): McpServer {
       }
 
       const moreNote =
-        sorted.length > MAX_BOOKS ? `\n\n(그 외 ${sorted.length - MAX_BOOKS}종의 판형/에디션이 더 검색됨 — 상세 지도 페이지에서 확인 가능)` : "";
+        sorted.length > MAX_BOOKS ? `\n\n(그 외 ${sorted.length - MAX_BOOKS}종의 판형/에디션이 더 검색됨)` : "";
 
       return { content: [{ type: "text", text: `${scopeNote}\n\n${bookBlocks.join("\n\n")}${moreNote}` }] };
     }
@@ -216,7 +212,7 @@ app.delete("/mcp", (_req, res) => res.status(405).send("Method Not Allowed"));
 
 // 배포된 빌드가 어느 버전인지 밖에서 확인하기 위한 엔드포인트 (카카오클라우드
 // 이미지 캐시로 옛 빌드가 뜨는 문제를 진단할 때 사용).
-app.get("/health", (_req, res) => res.status(200).send("ok v1.3.0"));
+app.get("/health", (_req, res) => res.status(200).send("ok v1.3.1"));
 
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 8080;
 app.listen(port, "0.0.0.0", () => {

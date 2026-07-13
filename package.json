@@ -1,6 +1,6 @@
 {
   "name": "caniread-mcp",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "지금빌려(caniread) MCP 서버 - 전자책/종이책 대출가능여부 검색",
   "type": "module",
   "main": "dist/index.js",
